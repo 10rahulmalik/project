@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RedirectTrace</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e1e4e8; min-height: 100vh; }
+
+  .header { padding: 18px 32px; border-bottom: 1px solid #21262d; display: flex; align-items: center; gap: 10px; }
+  .logo-text { font-size: 18px; font-weight: 700; color: #fff; }
+  .logo-text span { color: #6e40c9; }
+
+  .main { max-width: 860px; margin: 0 auto; padding: 40px 24px; }
+  .hero { text-align: center; margin-bottom: 36px; }
+  .hero h1 { font-size: 30px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .hero h1 em { font-style: normal; color: #6e40c9; }
+  .hero p { color: #8b949e; font-size: 14px; }
+
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+
+  .url-row { display: flex; gap: 10px; margin-bottom: 16px; }
+  input[type=url], input[type=text] { flex: 1; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px 16px; color: #e1e4e8; font-size: 14px; outline: none; }
+  input:focus { border-color: #6e40c9; }
+  input::placeholder { color: #484f58; }
+
+  .btn { background: #6e40c9; border: none; border-radius: 8px; padding: 12px 24px; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: #5a32a3; }
+  .btn:disabled { background: #30363d; color: #484f58; cursor: not-allowed; }
+
+  .opts { display: flex; gap: 12px; flex-wrap: wrap; }
+  .opt-group { flex: 1; min-width: 150px; }
+  .opt-label { font-size: 11px; font-weight: 600; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  select { width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px; color: #e1e4e8; font-size: 13px; outline: none; }
+  select:focus { border-color: #6e40c9; }
+
+  .error { background: #2d0f0f; border: 1px solid #991b1b; border-radius: 8px; padding: 12px 16px; color: #fca5a5; font-size: 13px; margin-top: 10px; display: none; }
+  .error.show { display: block; }
+
+  .loading { text-align: center; padding: 40px; display: none; }
+  .loading.show { display: block; }
+  .spinner { width: 34px; height: 34px; border: 3px solid #21262d; border-top-color: #6e40c9; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading p { color: #8b949e; font-size: 13px; }
+
+  .results { display: none; }
+  .results.show { display: block; }
+
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat { background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 14px; text-align: center; }
+  .stat-val { font-size: 26px; font-weight: 700; color: #fff; }
+  .stat-lbl { font-size: 11px; color: #484f58; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
+
+  .chain { }
+  .hop { display: flex; gap: 14px; align-items: stretch; margin-bottom: 4px; }
+  .hop-side { display: flex; flex-direction: column; align-items: center; width: 28px; flex-shrink: 0; }
+  .hop-num { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .hop-line { width: 2px; flex: 1; background: #21262d; min-height: 10px; margin: 2px 0; }
+
+  .r .hop-num  { background: #1c2e4a; color: #60a5fa; border: 1px solid #1d4ed8; }
+  .ok .hop-num  { background: #0d2818; color: #4ade80; border: 1px solid #15803d; }
+  .err .hop-num { background: #2d0f0f; color: #f87171; border: 1px solid #991b1b; }
+
+  .hop-body { flex: 1; background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 11px 14px; margin-bottom: 4px; }
+  .hop-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+  .pill-r  { background: #1c2e4a; color: #60a5fa; }
+  .pill-ok { background: #0d2818; color: #4ade80; }
+  .pill-err{ background: #2d0f0f; color: #f87171; }
+  .hop-status-text { font-size: 11px; color: #8b949e; }
+  .hop-url { font-size: 12px; font-family: 'SF Mono', Consolas, monospace; word-break: break-all; line-height: 1.5; }
+  .url-r   { color: #a5b4fc; }
+  .url-ok  { color: #4ade80; }
+  .url-err { color: #f87171; }
+  .hop-detail { display: flex; gap: 16px; margin-top: 7px; flex-wrap: wrap; }
+  .hop-detail span { font-size: 11px; color: #484f58; }
+  .hop-detail span b { color: #8b949e; font-weight: 400; }
+
+  .final-box { background: linear-gradient(135deg,#0d2818,#0a1628); border: 1px solid #15803d; border-radius: 10px; padding: 16px; margin-top: 16px; }
+  .final-box-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #4ade80; margin-bottom: 8px; }
+  .final-box-url { font-size: 13px; color: #e1e4e8; word-break: break-all; font-family: 'SF Mono', Consolas, monospace; }
+  .copy-btn { margin-top: 10px; background: transparent; border: 1px solid #30363d; border-radius: 6px; padding: 5px 14px; font-size: 12px; color: #8b949e; cursor: pointer; }
+  .copy-btn:hover { border-color: #6e40c9; color: #a5b4fc; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo-text">Redirect<span>Trace</span></div>
+</div>
+
+<div class="main">
+  <div class="hero">
+    <h1>Track <em>every hop</em> in your redirect chain</h1>
+    <p>Paste any URL to see all redirects, status codes, and the final destination.</p>
+  </div>
+
+  <div class="card">
+    <div class="url-row">
+      <input type="text" id="urlInput" placeholder="https://your-tracking-link.com/offer?id=abc123" />
+      <button class="btn" id="analyzeBtn" onclick="analyze()">Analyze</button>
+    </div>
+    <div class="opts">
+      <div class="opt-group">
+        <div class="opt-label">Device</div>
+        <select id="device">
+          <option value="desktop">Desktop (Chrome)</option>
+          <option value="android">Android (Chrome)</option>
+          <option value="iphone">iPhone (Safari)</option>
+          <option value="ipad">iPad (Safari)</option>
+          <option value="bot">Googlebot</option>
+        </select>
+      </div>
+      <div class="opt-group">
+        <div class="opt-label">Max Hops</div>
+        <select id="maxHops">
+          <option value="10">Up to 10</option>
+          <option value="20" selected>Up to 20</option>
+          <option value="30">Up to 30</option>
+        </select>
+      </div>
+    </div>
+    <div class="error" id="errorBox"></div>
+  </div>
+
+  <div class="loading" id="loadingDiv">
+    <div class="spinner"></div>
+    <p>Following redirect chain...</p>
+  </div>
+
+  <div class="results" id="resultsDiv">
+    <div class="summary">
+      <div class="stat"><div class="stat-val" id="sumHops">-</div><div class="stat-lbl">Total Hops</div></div>
+      <div class="stat"><div class="stat-val" id="sumTime">-</div><div class="stat-lbl">Time (ms)</div></div>
+      <div class="stat"><div class="stat-val" id="sumStatus">-</div><div class="stat-lbl">Final Status</div></div>
+    </div>
+    <div class="card">
+      <div style="font-size:15px;font-weight:600;color:#fff;margin-bottom:16px;">Redirect Chain</div>
+      <div id="chainDiv"></div>
+      <div class="final-box">
+        <div class="final-box-label">Final Destination</div>
+        <div class="final-box-url" id="finalUrl"></div>
+        <button class="copy-btn" onclick="copyUrl()">Copy URL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function analyze() {
+  const url = document.getElementById('urlInput').value.trim();
+  const errBox = document.getElementById('errorBox');
+  errBox.classList.remove('show');
+
+  if (!url) { errBox.textContent = 'Please enter a URL.'; errBox.classList.add('show'); return; }
+
+  let testUrl = url;
+  if (!testUrl.startsWith('http')) testUrl = 'https://' + testUrl;
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('resultsDiv').classList.remove('show');
+  document.getElementById('loadingDiv').classList.add('show');
+
+  try {
+    const res = await fetch('/trace', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: testUrl,
+        device: document.getElementById('device').value,
+        maxHops: parseInt(document.getElementById('maxHops').value)
+      })
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    render(data);
+  } catch(e) {
+    errBox.textContent = 'Error: ' + e.message;
+    errBox.classList.add('show');
+  }
+
+  document.getElementById('loadingDiv').classList.remove('show');
+  document.getElementById('analyzeBtn').disabled = false;
+}
+
+function render(data) {
+  document.getElementById('sumHops').textContent = data.totalHops;
+  document.getElementById('sumTime').textContent = data.totalTime + 'ms';
+  document.getElementById('sumStatus').textContent = data.finalStatus || '?';
+
+  const chain = document.getElementById('chainDiv');
+  chain.innerHTML = '';
+
+  data.hops.forEach((hop, i) => {
+    const isRedirect = hop.isRedirect;
+    const isErr = hop.isError || hop.isLoop;
+    const cls = isErr ? 'err' : isRedirect ? 'r' : 'ok';
+    const pillCls = isErr ? 'pill-err' : isRedirect ? 'pill-r' : 'pill-ok';
+    const urlCls = isErr ? 'url-err' : isRedirect ? 'url-r' : 'url-ok';
+    const isLast = i === data.hops.length - 1;
+
+    const div = document.createElement('div');
+    div.className = `hop ${cls}`;
+    div.innerHTML = `
+      <div class="hop-side">
+        <div class="hop-num">${i + 1}</div>
+        ${!isLast ? '<div class="hop-line"></div>' : ''}
+      </div>
+      <div class="hop-body">
+        <div class="hop-top">
+          <span class="pill ${pillCls}">${hop.status || '?'}</span>
+          <span class="hop-status-text">${hop.statusText}</span>
+          ${isRedirect ? '<span style="font-size:11px;color:#6e40c9;">↪ Redirect</span>' : ''}
+          ${!isRedirect && !isErr ? '<span style="font-size:11px;color:#4ade80;">✓ Final</span>' : ''}
+        </div>
+        <div class="hop-url ${urlCls}">${hop.url}</div>
+        <div class="hop-detail">
+          <span>Response: <b>${hop.duration}ms</b></span>
+          ${hop.headers && hop.headers.server ? `<span>Server: <b>${hop.headers.server}</b></span>` : ''}
+          ${hop.headers && hop.headers['content-type'] ? `<span>Type: <b>${hop.headers['content-type'].split(';')[0]}</b></span>` : ''}
+        </div>
+      </div>`;
+    chain.appendChild(div);
+  });
+
+  document.getElementById('finalUrl').textContent = data.finalUrl;
+  document.getElementById('resultsDiv').classList.add('show');
+}
+
+function copyUrl() {
+  navigator.clipboard.writeText(document.getElementById('finalUrl').textContent);
+  const btn = document.querySelector('.copy-btn');
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = 'Copy URL', 2000);
+}
+
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+</script>
+</body>
+</html>

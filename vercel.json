@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/trace", "destination": "/api/trace" },
+    { "source": "/(.*)", "destination": "/public/index.html" }
+  ]
+}
